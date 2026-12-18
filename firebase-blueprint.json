@@ -1,0 +1,384 @@
+{
+  "entities": {
+    "Book": {
+      "title": "Book",
+      "description": "A cataloged volume in the university library with real-time copy availability.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Book title"
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Primary author or editor"
+        },
+        "isbn": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9\\-]+$",
+          "description": "ISBN-10 or ISBN-13 identifier"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Computer Science",
+            "Physics & Math",
+            "Architecture",
+            "Economics",
+            "Literature",
+            "Biology",
+            "Engineering"
+          ],
+          "description": "Academic subject category"
+        },
+        "shelfLocation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Physical wing and shelf code"
+        },
+        "publishedYear": {
+          "type": "number",
+          "description": "Year of publication"
+        },
+        "totalCopies": {
+          "type": "number",
+          "description": "Total owned copies in inventory"
+        },
+        "availableCopies": {
+          "type": "number",
+          "description": "Copies currently available on shelf"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Short editorial summary"
+        },
+        "coverUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional cover image path"
+        },
+        "coverTone": {
+          "type": "string",
+          "enum": ["lapis", "forest", "ivory", "burgundy", "slate", "ochre"],
+          "description": "Fallback cloth binding tone"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp"
+        }
+      },
+      "required": [
+        "title",
+        "author",
+        "isbn",
+        "category",
+        "shelfLocation",
+        "publishedYear",
+        "totalCopies",
+        "availableCopies",
+        "description",
+        "coverUrl",
+        "coverTone",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentCard": {
+      "title": "StudentCard",
+      "description": "Digital library borrowing card storing student identity, contact details, and monthly 10-book issue quota.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "enrollmentNo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9\\-/]+$"
+        },
+        "mobileNo": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 20,
+          "pattern": "^[0-9+\\-\\s()]+$"
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "cardNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9\\-]+$"
+        },
+        "monthlyIssueMonth": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "monthlyIssueCount": {
+          "type": "number",
+          "description": "Number of books issued in monthlyIssueMonth (max 10)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "studentName",
+        "enrollmentNo",
+        "mobileNo",
+        "department",
+        "cardNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Loan": {
+      "title": "Loan",
+      "description": "Book issue and return record with due date, fine calculation, and reminder tracking.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "bookAuthor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "bookShelf": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "enrollmentNo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9\\-/]+$"
+        },
+        "mobileNo": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 20,
+          "pattern": "^[0-9+\\-\\s()]+$"
+        },
+        "cardNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["issued", "returned"]
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "dueAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "returnedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "fineAmount": {
+          "type": "number"
+        },
+        "finePaid": {
+          "type": "boolean"
+        },
+        "reminderSent": {
+          "type": "boolean"
+        },
+        "reminderNote": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "bookId",
+        "bookTitle",
+        "bookAuthor",
+        "bookShelf",
+        "studentName",
+        "enrollmentNo",
+        "mobileNo",
+        "cardNumber",
+        "status",
+        "issuedAt",
+        "dueAt",
+        "fineAmount",
+        "finePaid",
+        "reminderSent",
+        "reminderNote",
+        "updatedAt"
+      ]
+    },
+    "Reminder": {
+      "title": "Reminder",
+      "description": "Due date and overdue alert notifications sent to students.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "loanId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "type": {
+          "type": "string",
+          "enum": ["due_soon", "overdue", "librarian_notice"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "loanId",
+        "bookTitle",
+        "studentName",
+        "type",
+        "message",
+        "read",
+        "createdAt"
+      ]
+    },
+    "Librarian": {
+      "title": "Librarian",
+      "description": "Authorized librarian accounts with inventory and fine management access.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "email", "name", "addedAt"]
+    }
+  },
+  "firestore": {
+    "/books/{bookId}": {
+      "schema": { "$ref": "#/entities/Book" },
+      "description": "University library catalog with real-time copy availability."
+    },
+    "/studentCards/{userId}": {
+      "schema": { "$ref": "#/entities/StudentCard" },
+      "description": "Student digital borrowing cards isolated per user."
+    },
+    "/loans/{loanId}": {
+      "schema": { "$ref": "#/entities/Loan" },
+      "description": "Book issue/return transactions and late fine records."
+    },
+    "/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/Reminder" },
+      "description": "Due-soon and overdue reminder alerts for students."
+    },
+    "/librarians/{userId}": {
+      "schema": { "$ref": "#/entities/Librarian" },
+      "description": "Authorized librarian registry."
+    }
+  }
+}

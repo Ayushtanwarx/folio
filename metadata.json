@@ -1,0 +1,8 @@
+{
+  "name": "Folio University Library",
+  "description": "University library catalog, real-time book issuing, digital borrowing cards, automated return updates, late fines, reminder alerts, and librarian inventory management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
