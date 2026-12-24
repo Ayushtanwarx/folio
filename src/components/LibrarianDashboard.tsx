@@ -249,7 +249,7 @@ export function LibrarianDashboard({
               setEditingBook(null);
               setBookModalOpen(true);
             }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="liquid-cta inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Add Book
@@ -280,17 +280,17 @@ export function LibrarianDashboard({
         ].map((stat) => (
           <div
             key={stat.label}
-            className="bg-white dark:bg-[#161B22] border border-stone-200 dark:border-slate-800 rounded-xl p-4"
+            className="liquid-glass rounded-2xl p-4"
           >
-            <p className="text-xs text-stone-500 dark:text-slate-400">{stat.label}</p>
+            <p className="text-xs text-stone-600 dark:text-slate-300">{stat.label}</p>
             <p className={`font-mono text-2xl font-semibold mt-1 ${stat.tone}`}>{stat.value}</p>
           </div>
         ))}
       </div>
 
-      {/* Toolbar: Tabs & Search */}
+      {/* Toolbar: Liquid Tabs & Search */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-1 p-1 bg-stone-200/70 dark:bg-slate-800/80 rounded-lg">
+        <div className="liquid-track flex items-center gap-1 p-1 rounded-2xl">
           {(
             [
               { id: 'inventory', label: `Inventory (${books.length})` },
@@ -302,10 +302,10 @@ export function LibrarianDashboard({
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-4 py-1.5 text-xs font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 tab === item.id
-                  ? 'bg-white dark:bg-[#161B22] text-stone-900 dark:text-white shadow-sm'
-                  : 'text-stone-600 dark:text-slate-300 hover:text-stone-900 dark:hover:text-white'
+                  ? 'liquid-option liquid-option-active'
+                  : 'text-stone-700 dark:text-slate-200 hover:bg-white/50 dark:hover:bg-slate-800/50'
               }`}
             >
               {item.label}
@@ -452,10 +452,8 @@ export function LibrarianDashboard({
                 key={f.id}
                 type="button"
                 onClick={() => setLoanFilter(f.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  loanFilter === f.id
-                    ? 'bg-stone-900 dark:bg-white text-white dark:text-slate-900 border-stone-900 dark:border-white'
-                    : 'bg-white dark:bg-[#161B22] text-stone-600 dark:text-slate-300 border-stone-200 dark:border-slate-800 hover:border-stone-400'
+                className={`liquid-option px-3.5 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer ${
+                  loanFilter === f.id ? 'liquid-option-active' : ''
                 }`}
               >
                 {f.label}

@@ -16,12 +16,15 @@ import {
 } from 'firebase/firestore';
 import {
   AlertTriangle,
+  ArrowRight,
   BookOpen,
+  Calendar,
   CheckCircle2,
   Database,
   LogIn,
   Moon,
   Search,
+  Sparkles,
   Sun,
   User as UserIcon,
 } from 'lucide-react';
@@ -35,6 +38,7 @@ import { IssueBookModal } from './components/IssueBookModal';
 import { LibrarianDashboard } from './components/LibrarianDashboard';
 import { ProfileHistoryModal } from './components/ProfileHistoryModal';
 import { ReturnConfirmModal } from './components/ReturnConfirmModal';
+import { UpcomingBooksView } from './components/UpcomingBooksView';
 import {
   auth,
   BOOTSTRAPPED_LIBRARIAN_EMAIL,
@@ -44,6 +48,12 @@ import {
   OperationType,
 } from './lib/firebase';
 import { STARTER_BOOKS } from './data/starterCatalog';
+import {
+  formatArrivalDate,
+  getNextMonthInfo,
+  UPCOMING_BOOKS,
+  type UpcomingBook,
+} from './data/upcomingCatalog';
 import { markLoanFinePaid, seedStarterCatalog } from './lib/libraryService';
 import { computeLoanState, countMonthlyIssues, formatCurrency } from './lib/libraryUtils';
 import {
@@ -57,7 +67,7 @@ import {
   type StudentCard,
 } from './types/library';
 
-type ActiveView = 'catalog' | 'card' | 'alerts' | 'librarian';
+type ActiveView = 'catalog' | 'upcoming' | 'card' | 'alerts' | 'librarian';
 
 const HERO_IMAGE = '/src/assets/images/hero_library_reading_room_1797580534323.jpg';
 
@@ -114,6 +124,38 @@ function FolioLibraryApp() {
   const [toast, setToast] = useState<string | null>(null);
   const [seedingStarter, setSeedingStarter] = useState(false);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [reservedUpcomingIds, setReservedUpcomingIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('folio-upcoming-alerts');
+      return saved ? (JSON.parse(saved) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const nextMonthInfo = useMemo(() => getNextMonthInfo(), []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('folio-upcoming-alerts', JSON.stringify(reservedUpcomingIds));
+    } catch {
+      // Ignore storage failures
+    }
+  }, [reservedUpcomingIds]);
+
+  const handleToggleUpcomingReserve = (book: UpcomingBook) => {
+    setReservedUpcomingIds((prev) => {
+      const exists = prev.includes(book.id);
+      if (exists) {
+        showToast(`Removed arrival alert for "${book.title}".`);
+        return prev.filter((id) => id !== book.id);
+      }
+      showToast(
+        `Arrival alert saved for "${book.title}" (arriving ${formatArrivalDate(book.expectedDay)}).`
+      );
+      return [...prev, book.id];
+    });
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -401,10 +443,10 @@ function FolioLibraryApp() {
   }, [studentCard?.studentName, user?.displayName]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8F7F4] dark:bg-[#0D1117] text-stone-900 dark:text-stone-100 transition-colors duration-200">
-      {/* Strict 3-Zone Single-Row Top Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-[#F8F7F4]/95 dark:bg-[#0D1117]/95 backdrop-blur-md border-b border-stone-200 dark:border-slate-800">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+    <div className="folio-ambient-bg min-h-screen flex flex-col text-stone-900 dark:text-stone-100 transition-colors duration-200">
+      {/* Strict 3-Zone Single-Row Top Navigation Bar with Liquid Glass Theme */}
+      <header className="sticky top-0 z-40 bg-white/70 dark:bg-[#0B1120]/70 backdrop-blur-xl border-b border-white/70 dark:border-slate-700/40 shadow-[0_6px_24px_-16px_rgba(30,41,59,0.25)]">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
           {/* Zone 1: Brand Wordmark */}
           <button
             type="button"
@@ -412,17 +454,20 @@ function FolioLibraryApp() {
             className="flex items-center gap-2.5 text-lg font-display font-semibold tracking-tight text-stone-900 dark:text-white whitespace-nowrap shrink-0 cursor-pointer"
           >
             <FolioLogo className="w-7 h-7" />
-            <span>Folio</span>
+            <span className="bg-gradient-to-r from-indigo-700 via-blue-600 to-teal-600 dark:from-indigo-300 dark:via-sky-300 dark:to-teal-300 bg-clip-text text-transparent">
+              Folio
+            </span>
           </button>
 
-          {/* Zone 2: 4 Clean Single-Line Nav Links */}
+          {/* Zone 2: 5 Clean Single-Line Liquid Nav Options */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-7 text-sm font-medium"
+            className="hidden md:flex items-center gap-1 p-1 rounded-2xl liquid-track text-xs font-semibold"
           >
             {(
               [
                 { id: 'catalog', label: 'Catalog' },
+                { id: 'upcoming', label: 'Upcoming' },
                 { id: 'card', label: 'Borrowing Card' },
                 {
                   id: 'alerts',
@@ -435,10 +480,10 @@ function FolioLibraryApp() {
                 key={nav.id}
                 type="button"
                 onClick={() => setActiveView(nav.id)}
-                className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap shrink-0 cursor-pointer transition-all duration-200 ${
                   activeView === nav.id
-                    ? 'border-indigo-600 dark:border-indigo-400 text-stone-900 dark:text-white'
-                    : 'border-transparent text-stone-600 dark:text-slate-300 hover:text-stone-900 dark:hover:text-white'
+                    ? 'liquid-option liquid-option-active'
+                    : 'text-stone-700 dark:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/60'
                 }`}
               >
                 {nav.label}
@@ -453,9 +498,13 @@ function FolioLibraryApp() {
               onClick={() => setDarkMode((prev) => !prev)}
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               title={darkMode ? 'Light mode' : 'Dark mode'}
-              className="p-2 rounded-lg border border-stone-200 dark:border-slate-800 bg-white dark:bg-[#161B22] text-stone-700 dark:text-slate-200 hover:bg-stone-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="liquid-option p-2 rounded-xl cursor-pointer"
             >
-              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {darkMode ? (
+                <Sun className="w-4 h-4 text-amber-300" />
+              ) : (
+                <Moon className="w-4 h-4 text-indigo-600" />
+              )}
             </button>
 
             {user ? (
@@ -464,21 +513,21 @@ function FolioLibraryApp() {
                 onClick={() => setProfileOpen(true)}
                 aria-label="Open profile and issued books history"
                 title="Profile & Issued History"
-                className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-slate-800 bg-white dark:bg-[#161B22] hover:border-indigo-400 dark:hover:border-indigo-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="liquid-option inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {user.photoURL ? (
                   <img
                     src={user.photoURL}
                     alt={studentCard?.studentName || user.displayName || 'Profile'}
                     referrerPolicy="no-referrer"
-                    className="w-6 h-6 rounded-full object-cover"
+                    className="w-6 h-6 rounded-full object-cover ring-2 ring-indigo-500/40"
                   />
                 ) : (
-                  <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-[11px] font-semibold flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-gradient-to-br from-indigo-600 to-sky-500 text-white text-[11px] font-semibold flex items-center justify-center">
                     {profileInitials || <UserIcon className="w-3.5 h-3.5" />}
                   </span>
                 )}
-                <span className="text-xs font-medium text-stone-800 dark:text-stone-100">
+                <span className="text-xs font-semibold text-stone-800 dark:text-stone-100">
                   Profile
                 </span>
               </button>
@@ -486,7 +535,7 @@ function FolioLibraryApp() {
               <button
                 type="button"
                 onClick={handleSignIn}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="liquid-cta inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>Sign In</span>
@@ -495,11 +544,12 @@ function FolioLibraryApp() {
           </div>
         </div>
 
-        {/* Compact Mobile Navigation Row (only below md, well within 15% mobile height cap) */}
-        <div className="md:hidden border-t border-stone-200 dark:border-slate-800 px-4 py-2 flex items-center gap-4 overflow-x-auto text-xs font-medium">
+        {/* Compact Mobile Navigation Row with Liquid Options */}
+        <div className="md:hidden border-t border-white/50 dark:border-slate-700/40 px-4 py-2 flex items-center gap-2 overflow-x-auto text-xs font-semibold">
           {(
             [
               { id: 'catalog', label: 'Catalog' },
+              { id: 'upcoming', label: 'Upcoming' },
               { id: 'card', label: 'Borrowing Card' },
               {
                 id: 'alerts',
@@ -512,10 +562,8 @@ function FolioLibraryApp() {
               key={nav.id}
               type="button"
               onClick={() => setActiveView(nav.id)}
-              className={`py-1 whitespace-nowrap shrink-0 cursor-pointer ${
-                activeView === nav.id
-                  ? 'text-indigo-600 dark:text-indigo-400 font-semibold'
-                  : 'text-stone-600 dark:text-slate-300'
+              className={`liquid-option px-3 py-1.5 rounded-xl whitespace-nowrap shrink-0 cursor-pointer ${
+                activeView === nav.id ? 'liquid-option-active' : ''
               }`}
             >
               {nav.label}
@@ -554,37 +602,44 @@ function FolioLibraryApp() {
         {/* VIEW 1: STUDENT CATALOG */}
         {activeView === 'catalog' && (
           <div className="space-y-8 animate-folio-in">
-            {/* Editorial Split Hero */}
+            {/* Colorful Liquid-Glass Editorial Split Hero */}
             <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-              <div className="lg:col-span-7 bg-white dark:bg-[#161B22] border border-stone-200 dark:border-slate-800 rounded-2xl p-6 sm:p-9 flex flex-col justify-between gap-6">
-                <div className="space-y-4">
-                  <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
+              <div className="lg:col-span-7 liquid-glass relative overflow-hidden rounded-3xl p-6 sm:p-9 flex flex-col justify-between gap-6">
+                <div
+                  className="absolute -right-20 -top-20 w-72 h-72 rounded-full bg-gradient-to-br from-indigo-500/20 via-sky-400/20 to-teal-300/15 blur-3xl pointer-events-none"
+                  aria-hidden="true"
+                />
+                <div className="relative space-y-4">
+                  <p className="text-xs font-semibold text-indigo-700 dark:text-sky-300">
                     University Central Library · Live Shelf Sync
                   </p>
                   <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-semibold text-stone-900 dark:text-white leading-[1.15] text-balance max-w-2xl">
-                    Find, issue, and return academic volumes in real time.
+                    Find, issue, and return academic volumes{' '}
+                    <span className="bg-gradient-to-r from-indigo-600 via-sky-600 to-teal-600 dark:from-indigo-300 dark:via-sky-300 dark:to-teal-300 bg-clip-text text-transparent">
+                      in real time.
+                    </span>
                   </h1>
                   <p className="text-base text-stone-600 dark:text-slate-300 leading-relaxed max-w-xl">
                     Search live shelf counts across campus wings, borrow with your Digital Borrowing Card, and track return deadlines without desk queues.
                   </p>
                 </div>
 
-                <div className="space-y-3">
+                <div className="relative space-y-3">
                   <div className="flex flex-col sm:flex-row gap-3">
                     <div className="relative flex-1">
-                      <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <Search className="w-4 h-4 text-indigo-500 dark:text-sky-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Search by title, author, ISBN, or shelf..."
-                        className="w-full pl-10 pr-4 py-2.5 text-sm rounded-lg bg-stone-50 dark:bg-[#0D1117] border border-stone-300 dark:border-slate-700 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl bg-white/80 dark:bg-[#0D1117]/75 border border-white/80 dark:border-slate-700 text-stone-900 dark:text-stone-100 placeholder:text-stone-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 backdrop-blur-md"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={() => setActiveView('card')}
-                      className="px-5 py-2.5 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="liquid-cta px-5 py-2.5 text-sm font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       My Borrowing Card
                     </button>
@@ -592,15 +647,21 @@ function FolioLibraryApp() {
                 </div>
               </div>
 
-              <div className="lg:col-span-5 rounded-2xl overflow-hidden border border-stone-200 dark:border-slate-800 bg-stone-100 dark:bg-slate-900 min-h-[240px]">
+              <div className="lg:col-span-5 relative rounded-3xl overflow-hidden border border-white/75 dark:border-slate-700/60 shadow-[0_12px_32px_-14px_rgba(30,41,59,0.28)] bg-stone-100 dark:bg-slate-900 min-h-[240px]">
                 {!heroImgFailed ? (
-                  <img
-                    src={HERO_IMAGE}
-                    alt="University library reading room with oak tables and arched windows"
-                    referrerPolicy="no-referrer"
-                    onError={() => setHeroImgFailed(true)}
-                    className="w-full h-full object-cover"
-                  />
+                  <>
+                    <img
+                      src={HERO_IMAGE}
+                      alt="University library reading room with oak tables and arched windows"
+                      referrerPolicy="no-referrer"
+                      onError={() => setHeroImgFailed(true)}
+                      className="w-full h-full object-cover"
+                    />
+                    <div
+                      className="absolute inset-0 bg-gradient-to-tr from-indigo-950/35 via-transparent to-sky-400/15 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                  </>
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center">
                     <BookOpen className="w-10 h-10 text-indigo-600 dark:text-indigo-400 mb-3" />
@@ -612,33 +673,37 @@ function FolioLibraryApp() {
               </div>
             </section>
 
-            {/* Full-Width 4-Column Live Library Strip */}
+            {/* Full-Width 4-Column Colorful Liquid-Glass Stats Strip */}
             <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white dark:bg-[#161B22] border border-stone-200 dark:border-slate-800 rounded-xl p-4">
-                <p className="text-xs text-stone-500 dark:text-slate-400">Catalog Titles</p>
-                <p className="font-mono text-2xl font-semibold text-stone-900 dark:text-stone-100 mt-1">
+              <div className="liquid-glass rounded-2xl p-4 relative overflow-hidden">
+                <div className="absolute -right-6 -top-6 w-20 h-20 rounded-full bg-indigo-500/15 blur-2xl pointer-events-none" aria-hidden="true" />
+                <p className="relative text-xs font-medium text-stone-600 dark:text-slate-300">Catalog Titles</p>
+                <p className="relative font-mono text-2xl font-semibold text-indigo-700 dark:text-indigo-300 mt-1">
                   {books.length}
                 </p>
               </div>
-              <div className="bg-white dark:bg-[#161B22] border border-stone-200 dark:border-slate-800 rounded-xl p-4">
-                <p className="text-xs text-stone-500 dark:text-slate-400">Copies On Shelf</p>
-                <p className="font-mono text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
+              <div className="liquid-glass rounded-2xl p-4 relative overflow-hidden">
+                <div className="absolute -right-6 -top-6 w-20 h-20 rounded-full bg-emerald-500/15 blur-2xl pointer-events-none" aria-hidden="true" />
+                <p className="relative text-xs font-medium text-stone-600 dark:text-slate-300">Copies On Shelf</p>
+                <p className="relative font-mono text-2xl font-semibold text-emerald-700 dark:text-emerald-300 mt-1">
                   {totalAvailableCopies} / {totalCatalogCopies}
                 </p>
               </div>
-              <div className="bg-white dark:bg-[#161B22] border border-stone-200 dark:border-slate-800 rounded-xl p-4">
-                <p className="text-xs text-stone-500 dark:text-slate-400">Your Active Loans</p>
-                <p className="font-mono text-2xl font-semibold text-indigo-600 dark:text-indigo-400 mt-1">
+              <div className="liquid-glass rounded-2xl p-4 relative overflow-hidden">
+                <div className="absolute -right-6 -top-6 w-20 h-20 rounded-full bg-sky-500/15 blur-2xl pointer-events-none" aria-hidden="true" />
+                <p className="relative text-xs font-medium text-stone-600 dark:text-slate-300">Your Active Loans</p>
+                <p className="relative font-mono text-2xl font-semibold text-sky-700 dark:text-sky-300 mt-1">
                   {activeUserLoans.length}
                 </p>
               </div>
-              <div className="bg-white dark:bg-[#161B22] border border-stone-200 dark:border-slate-800 rounded-xl p-4">
-                <p className="text-xs text-stone-500 dark:text-slate-400">Monthly Issuing Limit</p>
+              <div className="liquid-glass rounded-2xl p-4 relative overflow-hidden">
+                <div className="absolute -right-6 -top-6 w-20 h-20 rounded-full bg-amber-500/15 blur-2xl pointer-events-none" aria-hidden="true" />
+                <p className="relative text-xs font-medium text-stone-600 dark:text-slate-300">Monthly Issuing Limit</p>
                 <p
-                  className={`font-mono text-2xl font-semibold mt-1 ${
+                  className={`relative font-mono text-2xl font-semibold mt-1 ${
                     monthlyLimitReached
-                      ? 'text-red-600 dark:text-red-400'
-                      : 'text-stone-900 dark:text-stone-100'
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'text-amber-700 dark:text-amber-300'
                   }`}
                 >
                   {user ? `${monthlyIssuedCount} / ${MONTHLY_ISSUE_LIMIT}` : `Max ${MONTHLY_ISSUE_LIMIT} / mo`}
@@ -646,18 +711,77 @@ function FolioLibraryApp() {
               </div>
             </section>
 
-            {/* Filter Toolbar */}
+            {/* Colorful Next-Month Upcoming Books Preview Strip */}
+            <section className="liquid-glass relative overflow-hidden rounded-3xl p-5 sm:p-6">
+              <div
+                className="absolute inset-0 bg-gradient-to-r from-indigo-500/10 via-fuchsia-500/8 to-teal-500/10 pointer-events-none"
+                aria-hidden="true"
+              />
+              <div className="relative flex flex-wrap items-center justify-between gap-4 mb-4">
+                <div>
+                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-sky-300">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Coming Next Month · {nextMonthInfo.label}</span>
+                  </p>
+                  <h2 className="font-display text-xl sm:text-2xl font-semibold text-stone-900 dark:text-white mt-0.5">
+                    Preview {UPCOMING_BOOKS.length} upcoming releases
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('upcoming')}
+                  className="liquid-cta inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <span>Explore Upcoming</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="relative grid grid-cols-1 md:grid-cols-3 gap-4">
+                {UPCOMING_BOOKS.slice(0, 3).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveView('upcoming')}
+                    className="liquid-option text-left rounded-2xl p-3.5 flex items-center gap-3.5 cursor-pointer"
+                  >
+                    <div className="w-14 h-18 rounded-lg overflow-hidden shrink-0 border border-white/70 dark:border-slate-700/70">
+                      <BookCoverVisual
+                        title={item.title}
+                        author={item.author}
+                        category={item.category}
+                        coverUrl={item.coverUrl}
+                        coverTone={item.coverTone}
+                        className="w-full h-full"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-medium text-indigo-700 dark:text-sky-300 truncate">
+                        {item.category}
+                      </p>
+                      <p className="font-display text-sm font-semibold text-stone-900 dark:text-white line-clamp-2 leading-snug mt-0.5">
+                        {item.title}
+                      </p>
+                      <p className="font-mono text-[11px] text-amber-700 dark:text-amber-300 mt-1 flex items-center gap-1">
+                        <Calendar className="w-3 h-3 shrink-0" />
+                        <span>{formatArrivalDate(item.expectedDay)}</span>
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Liquid Filter Toolbar */}
             <section className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
                 {['All', ...BOOK_CATEGORIES].map((cat) => (
                   <button
                     key={cat}
                     type="button"
                     onClick={() => setSelectedCategory(cat)}
-                    className={`px-3.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      selectedCategory === cat
-                        ? 'bg-stone-900 dark:bg-white text-white dark:text-slate-900 border-stone-900 dark:border-white'
-                        : 'bg-white dark:bg-[#161B22] text-stone-600 dark:text-slate-300 border-stone-200 dark:border-slate-800 hover:border-stone-400 dark:hover:border-slate-600'
+                    className={`liquid-option px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer ${
+                      selectedCategory === cat ? 'liquid-option-active' : ''
                     }`}
                   >
                     {cat}
@@ -668,10 +792,8 @@ function FolioLibraryApp() {
               <button
                 type="button"
                 onClick={() => setAvailableOnly((prev) => !prev)}
-                className={`px-3.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  availableOnly
-                    ? 'bg-emerald-600 text-white border-emerald-600'
-                    : 'bg-white dark:bg-[#161B22] text-stone-700 dark:text-slate-300 border-stone-200 dark:border-slate-800 hover:border-stone-400'
+                className={`liquid-option px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer ${
+                  availableOnly ? 'liquid-option-emerald' : ''
                 }`}
               >
                 {availableOnly ? 'Showing Available Only' : 'Available Only'}
@@ -766,13 +888,13 @@ function FolioLibraryApp() {
                   return (
                     <article
                       key={book.id}
-                      className="group bg-white dark:bg-[#161B22] border border-stone-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col justify-between gap-5 transition-transform duration-200 hover:-translate-y-0.5"
+                      className="group liquid-glass rounded-2xl p-5 flex flex-col justify-between gap-5 transition-transform duration-200 hover:-translate-y-1"
                     >
                       <div className="flex gap-4">
                         <button
                           type="button"
                           onClick={() => setDetailBook(book)}
-                          className="w-24 h-32 rounded-lg overflow-hidden border border-stone-200 dark:border-slate-700 shrink-0 text-left cursor-pointer"
+                          className="w-24 h-32 rounded-xl overflow-hidden border border-white/70 dark:border-slate-700/70 shadow-sm shrink-0 text-left cursor-pointer"
                           aria-label={`View details for ${book.title}`}
                         >
                           <BookCoverVisual
@@ -787,7 +909,7 @@ function FolioLibraryApp() {
 
                         <div className="min-w-0 flex-1 flex flex-col justify-between">
                           <div>
-                            <p className="text-xs text-stone-500 dark:text-slate-400 truncate">
+                            <p className="text-xs font-medium text-indigo-700 dark:text-sky-300 truncate">
                               {book.category} · {book.publishedYear}
                             </p>
                             <button
@@ -795,7 +917,7 @@ function FolioLibraryApp() {
                               onClick={() => setDetailBook(book)}
                               className="text-left cursor-pointer"
                             >
-                              <h2 className="font-display text-lg font-semibold text-stone-900 dark:text-stone-100 mt-1 leading-snug line-clamp-2 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                              <h2 className="font-display text-lg font-semibold text-stone-900 dark:text-stone-100 mt-1 leading-snug line-clamp-2 group-hover:text-indigo-600 dark:group-hover:text-sky-300 transition-colors">
                                 {book.title}
                               </h2>
                             </button>
@@ -810,13 +932,13 @@ function FolioLibraryApp() {
                         </div>
                       </div>
 
-                      <div className="space-y-3 pt-3 border-t border-stone-100 dark:border-slate-800">
+                      <div className="space-y-3 pt-3 border-t border-stone-200/60 dark:border-slate-700/60">
                         <div>
                           <div className="flex items-center justify-between text-xs mb-1.5">
                             <span
                               className={`font-semibold ${
                                 !isAvail
-                                  ? 'text-red-600 dark:text-red-400'
+                                  ? 'text-rose-600 dark:text-rose-400'
                                   : book.availableCopies <= 1
                                   ? 'text-amber-600 dark:text-amber-400'
                                   : 'text-emerald-600 dark:text-emerald-400'
@@ -832,14 +954,14 @@ function FolioLibraryApp() {
                               {book.availableCopies} of {book.totalCopies}
                             </span>
                           </div>
-                          <div className="h-1.5 w-full rounded-full bg-stone-200 dark:bg-slate-800 overflow-hidden">
+                          <div className="h-1.5 w-full rounded-full bg-stone-200/80 dark:bg-slate-800/80 overflow-hidden">
                             <div
                               className={`h-full rounded-full transition-all duration-300 ${
                                 !isAvail
-                                  ? 'bg-red-500'
+                                  ? 'bg-rose-500'
                                   : book.availableCopies <= 1
-                                  ? 'bg-amber-500'
-                                  : 'bg-emerald-600'
+                                  ? 'bg-gradient-to-r from-amber-500 to-orange-500'
+                                  : 'bg-gradient-to-r from-emerald-500 to-teal-500'
                               }`}
                               style={{ width: `${pct}%` }}
                             />
@@ -850,7 +972,7 @@ function FolioLibraryApp() {
                           <button
                             type="button"
                             onClick={() => setDetailBook(book)}
-                            className="px-3.5 py-2 text-xs font-medium rounded-lg border border-stone-200 dark:border-slate-700 text-stone-700 dark:text-slate-300 hover:bg-stone-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                            className="liquid-option px-3.5 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             Details
                           </button>
@@ -858,7 +980,11 @@ function FolioLibraryApp() {
                             type="button"
                             disabled={!isAvail || monthlyLimitReached}
                             onClick={() => setIssueBook(book)}
-                            className="flex-1 px-4 py-2 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-stone-200 dark:disabled:bg-slate-800 disabled:text-stone-500 dark:disabled:text-slate-500 disabled:cursor-not-allowed transition-colors whitespace-nowrap cursor-pointer"
+                            className={`flex-1 px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-all ${
+                              !isAvail || monthlyLimitReached
+                                ? 'bg-stone-200/80 dark:bg-slate-800/80 text-stone-500 dark:text-slate-500 cursor-not-allowed'
+                                : 'liquid-cta cursor-pointer'
+                            }`}
                           >
                             {!isAvail
                               ? 'Out of Stock'
@@ -876,7 +1002,16 @@ function FolioLibraryApp() {
           </div>
         )}
 
-        {/* VIEW 2: DIGITAL BORROWING CARD & MY LOANS */}
+        {/* VIEW 2: UPCOMING NEXT MONTH BOOKS */}
+        {activeView === 'upcoming' && (
+          <UpcomingBooksView
+            reservedIds={reservedUpcomingIds}
+            onToggleReserve={handleToggleUpcomingReserve}
+            onBrowseCatalog={() => setActiveView('catalog')}
+          />
+        )}
+
+        {/* VIEW 3: DIGITAL BORROWING CARD & MY LOANS */}
         {activeView === 'card' && (
           <BorrowingCardView
             user={user}
@@ -918,9 +1053,9 @@ function FolioLibraryApp() {
         )}
       </main>
 
-      {/* Quiet Editorial Footer */}
-      <footer className="border-t border-stone-200 dark:border-slate-800 py-6 mt-12">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-stone-500 dark:text-slate-400">
+      {/* Quiet Liquid-Glass Footer */}
+      <footer className="border-t border-white/60 dark:border-slate-700/40 bg-white/40 dark:bg-[#0B1120]/40 backdrop-blur-md py-6 mt-12">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-stone-600 dark:text-slate-400">
           <p>Folio University Library · Automated Borrowing & Inventory Portal</p>
           <p>
             Monthly Limit: {MONTHLY_ISSUE_LIMIT} Books · Late Fine: ${DAILY_FINE_RATE.toFixed(2)}/day

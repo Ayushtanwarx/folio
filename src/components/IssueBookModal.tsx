@@ -254,16 +254,16 @@ export function IssueBookModal({
                 <label className="block text-xs font-medium text-stone-700 dark:text-slate-300 mb-1.5">
                   Borrowing Duration
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="liquid-track p-1 rounded-2xl grid grid-cols-3 gap-1.5">
                   {[7, 14, 21].map((days) => (
                     <button
                       key={days}
                       type="button"
                       onClick={() => setLoanDays(days)}
-                      className={`py-2 px-3 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`py-2 px-3 text-xs font-semibold rounded-xl whitespace-nowrap cursor-pointer transition-all ${
                         loanDays === days
-                          ? 'bg-indigo-600 text-white border-indigo-600'
-                          : 'bg-stone-50 dark:bg-[#0D1117] text-stone-700 dark:text-slate-300 border-stone-200 dark:border-slate-700 hover:border-stone-400 dark:hover:border-slate-500'
+                          ? 'liquid-option liquid-option-active'
+                          : 'text-stone-700 dark:text-slate-200 hover:bg-white/50 dark:hover:bg-slate-800/50'
                       }`}
                     >
                       {days} Days

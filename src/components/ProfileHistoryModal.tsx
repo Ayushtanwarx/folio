@@ -227,7 +227,7 @@ export function ProfileHistoryModal({
                 />
               </div>
 
-              <div className="flex items-center gap-1 p-1 bg-stone-100 dark:bg-[#0D1117] rounded-lg">
+              <div className="liquid-track flex items-center gap-1 p-1 rounded-xl">
                 {(
                   [
                     { id: 'all', label: 'All' },
@@ -239,10 +239,10 @@ export function ProfileHistoryModal({
                     key={item.id}
                     type="button"
                     onClick={() => setFilter(item.id)}
-                    className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                    className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                       filter === item.id
-                        ? 'bg-white dark:bg-[#161B22] text-stone-900 dark:text-white shadow-sm'
-                        : 'text-stone-600 dark:text-slate-400 hover:text-stone-900 dark:hover:text-white'
+                        ? 'liquid-option liquid-option-active'
+                        : 'text-stone-600 dark:text-slate-300 hover:text-stone-900 dark:hover:text-white'
                     }`}
                   >
                     {item.label}
