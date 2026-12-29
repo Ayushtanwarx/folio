@@ -10,6 +10,9 @@ import {
   CheckCircle2,
   ShieldCheck,
   Database,
+  QrCode,
+  ScanLine,
+  Printer,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { STARTER_BOOKS } from '../data/starterCatalog';
@@ -23,8 +26,10 @@ import {
   simulateOverdueDays,
 } from '../lib/libraryService';
 import { computeLoanState, formatCurrency, formatShortDate, toMillis } from '../lib/libraryUtils';
+import { getBookQrShortCode } from '../lib/qrUtils';
 import type { Book, LibrarianRecord, Loan } from '../types/library';
 import { BookFormModal } from './BookFormModal';
+import { LibrarianQrScanner } from './LibrarianQrScanner';
 
 interface LibrarianDashboardProps {
   user: User | null;
@@ -32,12 +37,17 @@ interface LibrarianDashboardProps {
   books: Book[];
   allLoans: Loan[];
   librarians: LibrarianRecord[];
+  scannerInitialBookId?: string | null;
+  onClearScannerInitialBook?: () => void;
   onSignIn: () => Promise<void>;
   onReturnLoan: (loan: Loan) => void;
+  onIssueBook: (book: Book) => void;
+  onOpenQrModal: (book: Book) => void;
+  onOpenLabelSheet: (bookIds?: string[]) => void;
   onNotify: (msg: string) => void;
 }
 
-type DeskTab = 'inventory' | 'circulation' | 'staff';
+type DeskTab = 'inventory' | 'scanner' | 'circulation' | 'staff';
 
 export function LibrarianDashboard({
   user,
@@ -45,8 +55,13 @@ export function LibrarianDashboard({
   books,
   allLoans,
   librarians,
+  scannerInitialBookId,
+  onClearScannerInitialBook,
   onSignIn,
   onReturnLoan,
+  onIssueBook,
+  onOpenQrModal,
+  onOpenLabelSheet,
   onNotify,
 }: LibrarianDashboardProps) {
   const [tab, setTab] = useState<DeskTab>('inventory');
@@ -61,6 +76,12 @@ export function LibrarianDashboard({
   const [staffUid, setStaffUid] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
   const [staffName, setStaffName] = useState('');
+
+  React.useEffect(() => {
+    if (scannerInitialBookId) {
+      setTab('scanner');
+    }
+  }, [scannerInitialBookId]);
 
   if (!user) {
     return (
@@ -227,7 +248,27 @@ export function LibrarianDashboard({
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {books.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={() => setTab('scanner')}
+                className="liquid-option inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ScanLine className="w-4 h-4 text-indigo-600 dark:text-sky-400" />
+                <span>Scan QR</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenLabelSheet()}
+                className="liquid-option inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Printer className="w-4 h-4 text-indigo-600 dark:text-sky-400" />
+                <span>QR Labels</span>
+              </button>
+            </>
+          )}
           {missingStarterCount > 0 && (
             <button
               type="button"
@@ -290,10 +331,11 @@ export function LibrarianDashboard({
 
       {/* Toolbar: Liquid Tabs & Search */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="liquid-track flex items-center gap-1 p-1 rounded-2xl">
+        <div className="liquid-track flex items-center gap-1 p-1 rounded-2xl overflow-x-auto">
           {(
             [
               { id: 'inventory', label: `Inventory (${books.length})` },
+              { id: 'scanner', label: 'QR Scanner' },
               { id: 'circulation', label: `Loans & Fines (${allLoans.length})` },
               { id: 'staff', label: 'Staff Access' },
             ] as const
@@ -313,7 +355,7 @@ export function LibrarianDashboard({
           ))}
         </div>
 
-        {tab !== 'staff' && (
+        {tab !== 'staff' && tab !== 'scanner' && (
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -360,7 +402,7 @@ export function LibrarianDashboard({
                     <th className="py-3 px-4 font-medium">Title & Author</th>
                     <th className="py-3 px-4 font-medium">Category</th>
                     <th className="py-3 px-4 font-medium">Shelf</th>
-                    <th className="py-3 px-4 font-medium">ISBN</th>
+                    <th className="py-3 px-4 font-medium">QR Code / ISBN</th>
                     <th className="py-3 px-4 font-medium text-right">Available</th>
                     <th className="py-3 px-4 font-medium text-right">Actions</th>
                   </tr>
@@ -384,7 +426,18 @@ export function LibrarianDashboard({
                         {book.shelfLocation}
                       </td>
                       <td className="py-3 px-4 font-mono text-xs text-stone-600 dark:text-slate-300 whitespace-nowrap">
-                        {book.isbn}
+                        <button
+                          type="button"
+                          onClick={() => onOpenQrModal(book)}
+                          className="inline-flex items-center gap-1.5 text-indigo-700 dark:text-sky-300 hover:underline cursor-pointer"
+                          title="View & download book QR code"
+                        >
+                          <QrCode className="w-3.5 h-3.5 shrink-0" />
+                          <span>{getBookQrShortCode(book)}</span>
+                        </button>
+                        <p className="text-[11px] text-stone-500 dark:text-slate-400 mt-0.5">
+                          {book.isbn}
+                        </p>
                       </td>
                       <td className="py-3 px-4 font-mono text-right whitespace-nowrap">
                         <span
@@ -405,6 +458,15 @@ export function LibrarianDashboard({
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => onOpenQrModal(book)}
+                            aria-label={`View QR code for ${book.title}`}
+                            title="View QR Code"
+                            className="p-2 rounded-lg text-stone-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-sky-400 hover:bg-stone-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                          >
+                            <QrCode className="w-4 h-4" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
@@ -434,6 +496,25 @@ export function LibrarianDashboard({
             </div>
           )}
         </div>
+      )}
+
+      {/* Tab 2: QR Code Scanner & Status Manager */}
+      {tab === 'scanner' && (
+        <LibrarianQrScanner
+          books={books}
+          allLoans={allLoans}
+          initialBookId={scannerInitialBookId}
+          onClearInitialBook={onClearScannerInitialBook}
+          onReturnLoan={onReturnLoan}
+          onIssueBook={onIssueBook}
+          onEditBook={(book) => {
+            setEditingBook(book);
+            setBookModalOpen(true);
+          }}
+          onOpenQrModal={onOpenQrModal}
+          onPrintLabel={(book) => onOpenLabelSheet([book.id])}
+          onNotify={onNotify}
+        />
       )}
 
       {/* Tab 2: Circulation, Fines & Reminders */}

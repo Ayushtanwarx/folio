@@ -23,6 +23,7 @@ import {
   Database,
   LogIn,
   Moon,
+  QrCode,
   Search,
   Sparkles,
   Sun,
@@ -30,6 +31,7 @@ import {
 } from 'lucide-react';
 import { AlertsPanel } from './components/AlertsPanel';
 import { BookDetailModal } from './components/BookDetailModal';
+import { BookQrModal } from './components/BookQrModal';
 import { BorrowingCardView } from './components/BorrowingCardView';
 import { CardProfileModal } from './components/CardProfileModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -37,6 +39,7 @@ import { BookCoverVisual, FolioLogo } from './components/FolioLogo';
 import { IssueBookModal } from './components/IssueBookModal';
 import { LibrarianDashboard } from './components/LibrarianDashboard';
 import { ProfileHistoryModal } from './components/ProfileHistoryModal';
+import { QrLabelSheetModal } from './components/QrLabelSheetModal';
 import { ReturnConfirmModal } from './components/ReturnConfirmModal';
 import { UpcomingBooksView } from './components/UpcomingBooksView';
 import {
@@ -56,6 +59,7 @@ import {
 } from './data/upcomingCatalog';
 import { markLoanFinePaid, seedStarterCatalog } from './lib/libraryService';
 import { computeLoanState, countMonthlyIssues, formatCurrency } from './lib/libraryUtils';
+import { findBookFromQrPayload } from './lib/qrUtils';
 import {
   BOOK_CATEGORIES,
   DAILY_FINE_RATE,
@@ -117,6 +121,11 @@ function FolioLibraryApp() {
 
   // Modal & Toast state
   const [detailBook, setDetailBook] = useState<Book | null>(null);
+  const [qrBook, setQrBook] = useState<Book | null>(null);
+  const [labelSheetOpen, setLabelSheetOpen] = useState(false);
+  const [labelSheetIds, setLabelSheetIds] = useState<string[] | undefined>(undefined);
+  const [scannerTargetBookId, setScannerTargetBookId] = useState<string | null>(null);
+  const [qrParamHandled, setQrParamHandled] = useState(false);
   const [issueBook, setIssueBook] = useState<Book | null>(null);
   const [returnLoan, setReturnLoan] = useState<Loan | null>(null);
   const [cardModalOpen, setCardModalOpen] = useState(false);
@@ -196,6 +205,23 @@ function FolioLibraryApp() {
     );
     return unsub;
   }, []);
+
+  // Open a book automatically if launched with a ?qr=<id> or ?book=<id> URL
+  useEffect(() => {
+    if (qrParamHandled || booksLoading || books.length === 0) return;
+    const params = new URLSearchParams(window.location.search);
+    const qrParam = params.get('qr') || params.get('book');
+    if (!qrParam) {
+      setQrParamHandled(true);
+      return;
+    }
+    const found = findBookFromQrPayload(qrParam, books);
+    setQrParamHandled(true);
+    if (found) {
+      setDetailBook(found);
+      showToast(`Identified "${found.title}" from QR code.`);
+    }
+  }, [books, booksLoading, qrParamHandled]);
 
   // 3. Check librarian status document for signed-in user
   useEffect(() => {
@@ -971,6 +997,15 @@ function FolioLibraryApp() {
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
+                            onClick={() => setQrBook(book)}
+                            aria-label={`View QR code for ${book.title}`}
+                            title="View unique QR code"
+                            className="liquid-option p-2 rounded-xl shrink-0 cursor-pointer"
+                          >
+                            <QrCode className="w-4 h-4 text-indigo-700 dark:text-sky-300" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => setDetailBook(book)}
                             className="liquid-option px-3.5 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer"
                           >
@@ -1046,8 +1081,16 @@ function FolioLibraryApp() {
             books={books}
             allLoans={allLoans}
             librarians={librarians}
+            scannerInitialBookId={scannerTargetBookId}
+            onClearScannerInitialBook={() => setScannerTargetBookId(null)}
             onSignIn={handleSignIn}
             onReturnLoan={(loan) => setReturnLoan(loan)}
+            onIssueBook={(book) => setIssueBook(book)}
+            onOpenQrModal={(book) => setQrBook(book)}
+            onOpenLabelSheet={(ids) => {
+              setLabelSheetIds(ids);
+              setLabelSheetOpen(true);
+            }}
             onNotify={showToast}
           />
         )}
@@ -1069,6 +1112,29 @@ function FolioLibraryApp() {
         monthlyLimitReached={monthlyLimitReached}
         onClose={() => setDetailBook(null)}
         onIssueClick={(book) => setIssueBook(book)}
+        onViewQr={(book) => setQrBook(book)}
+      />
+
+      <BookQrModal
+        book={qrBook}
+        isLibrarian={isLibrarian}
+        onClose={() => setQrBook(null)}
+        onPrintLabel={(book) => {
+          setLabelSheetIds([book.id]);
+          setLabelSheetOpen(true);
+        }}
+        onOpenScannerForBook={(book) => {
+          setScannerTargetBookId(book.id);
+          setActiveView('librarian');
+        }}
+        onNotify={showToast}
+      />
+
+      <QrLabelSheetModal
+        isOpen={labelSheetOpen}
+        books={books}
+        initialSelectedIds={labelSheetIds}
+        onClose={() => setLabelSheetOpen(false)}
       />
 
       <IssueBookModal

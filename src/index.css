@@ -317,12 +317,76 @@
   animation: folioScaleIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes qrScanBeam {
+  0%,
+  100% {
+    transform: translateY(0%);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translateY(196px);
+    opacity: 1;
+  }
+}
+
+.animate-qr-beam {
+  animation: qrScanBeam 2.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-folio-in,
   .animate-folio-modal,
+  .animate-qr-beam,
   .liquid-option::before,
   .liquid-cta::before {
     animation: none;
     transition: none;
+  }
+}
+
+/* Clean sticker sheet printing without popup windows */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .qr-print-overlay,
+  .qr-print-overlay * {
+    visibility: visible;
+  }
+
+  .qr-print-overlay {
+    position: absolute !important;
+    inset: 0 !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+
+  .qr-print-container {
+    max-width: 100% !important;
+    max-height: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .qr-print-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+
+  .qr-print-card {
+    border: 1px dashed #64748b !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 }

@@ -1,5 +1,6 @@
 import React from 'react';
-import { X, BookOpen, MapPin, Hash, Calendar } from 'lucide-react';
+import { X, BookOpen, MapPin, Hash, Calendar, QrCode } from 'lucide-react';
+import { getBookQrShortCode } from '../lib/qrUtils';
 import { BookCoverVisual } from './FolioLogo';
 import type { Book } from '../types/library';
 
@@ -8,6 +9,7 @@ interface BookDetailModalProps {
   monthlyLimitReached?: boolean;
   onClose: () => void;
   onIssueClick: (book: Book) => void;
+  onViewQr?: (book: Book) => void;
 }
 
 export function BookDetailModal({
@@ -15,6 +17,7 @@ export function BookDetailModal({
   monthlyLimitReached = false,
   onClose,
   onIssueClick,
+  onViewQr,
 }: BookDetailModalProps) {
   if (!book) return null;
 
@@ -84,6 +87,10 @@ export function BookDetailModal({
                   <Calendar className="w-3.5 h-3.5 text-stone-400 shrink-0" />
                   <span>Published: <strong className="font-mono text-stone-900 dark:text-stone-100">{book.publishedYear}</strong></span>
                 </div>
+                <div className="flex items-center gap-2 text-stone-600 dark:text-slate-300">
+                  <QrCode className="w-3.5 h-3.5 text-indigo-500 dark:text-sky-400 shrink-0" />
+                  <span>QR Tag: <strong className="font-mono text-stone-900 dark:text-stone-100">{getBookQrShortCode(book)}</strong></span>
+                </div>
               </dl>
 
               {/* Real-time Availability Bar */}
@@ -123,30 +130,48 @@ export function BookDetailModal({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 text-sm font-medium rounded-lg text-stone-700 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                disabled={!isAvailable || monthlyLimitReached}
-                onClick={() => {
-                  onClose();
-                  onIssueClick(book);
-                }}
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                <BookOpen className="w-4 h-4" />
-                {!isAvailable
-                  ? 'Currently Unavailable'
-                  : monthlyLimitReached
-                  ? 'Monthly Limit Reached (10/10)'
-                  : 'Issue This Book'}
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2">
+              {onViewQr ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onViewQr(book);
+                  }}
+                  className="liquid-option inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl whitespace-nowrap cursor-pointer"
+                >
+                  <QrCode className="w-3.5 h-3.5" />
+                  <span>View QR Code</span>
+                </button>
+              ) : (
+                <span />
+              )}
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2 text-sm font-medium rounded-lg text-stone-700 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  disabled={!isAvailable || monthlyLimitReached}
+                  onClick={() => {
+                    onClose();
+                    onIssueClick(book);
+                  }}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  {!isAvailable
+                    ? 'Currently Unavailable'
+                    : monthlyLimitReached
+                    ? 'Monthly Limit Reached (10/10)'
+                    : 'Issue This Book'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
