@@ -33,6 +33,7 @@ import { AlertsPanel } from './components/AlertsPanel';
 import { BookDetailModal } from './components/BookDetailModal';
 import { BookQrModal } from './components/BookQrModal';
 import { BorrowingCardView } from './components/BorrowingCardView';
+import { CampusWingsShowcase } from './components/CampusWingsShowcase';
 import { CardProfileModal } from './components/CardProfileModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BookCoverVisual, FolioLogo } from './components/FolioLogo';
@@ -51,6 +52,7 @@ import {
   OperationType,
 } from './lib/firebase';
 import { STARTER_BOOKS } from './data/starterCatalog';
+import { LIBRARY_WINGS, type LibraryWing } from './data/libraryWings';
 import {
   formatArrivalDate,
   getNextMonthInfo,
@@ -108,7 +110,9 @@ function FolioLibraryApp() {
   const [activeView, setActiveView] = useState<ActiveView>('catalog');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [selectedWingId, setSelectedWingId] = useState<string | null>(null);
   const [availableOnly, setAvailableOnly] = useState(false);
+  const catalogSectionRef = React.useRef<HTMLElement | null>(null);
 
   // Real-time Firestore state
   const [books, setBooks] = useState<Book[]>([]);
@@ -401,9 +405,29 @@ function FolioLibraryApp() {
   }
 
   // Computed metrics & alerts
+  const activeWing = useMemo(
+    () => LIBRARY_WINGS.find((w) => w.id === selectedWingId) || null,
+    [selectedWingId]
+  );
+
+  const handleSelectWing = (wing: LibraryWing) => {
+    setSelectedCategory('All');
+    setSelectedWingId((prev) => {
+      const next = prev === wing.id ? null : wing.id;
+      if (next) {
+        showToast(`Showing shelves from ${wing.name}.`);
+        setTimeout(() => {
+          catalogSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 60);
+      }
+      return next;
+    });
+  };
+
   const filteredBooks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return books.filter((b) => {
+      if (activeWing && !activeWing.categories.includes(b.category)) return false;
       if (selectedCategory !== 'All' && b.category !== selectedCategory) return false;
       if (availableOnly && b.availableCopies <= 0) return false;
       if (!q) return true;
@@ -415,7 +439,7 @@ function FolioLibraryApp() {
         b.category.toLowerCase().includes(q)
       );
     });
-  }, [books, searchQuery, selectedCategory, availableOnly]);
+  }, [books, searchQuery, selectedCategory, activeWing, availableOnly]);
 
   const totalCatalogCopies = useMemo(
     () => books.reduce((sum, b) => sum + b.totalCopies, 0),
@@ -737,6 +761,17 @@ function FolioLibraryApp() {
               </div>
             </section>
 
+            {/* Campus Reading Wings Shelf Gallery & Virtual Study Mood Shelf */}
+            <CampusWingsShowcase
+              books={books}
+              activeWingId={selectedWingId}
+              onSelectWing={handleSelectWing}
+              onInspectBook={(book) => setDetailBook(book)}
+              onViewQr={(book) => setQrBook(book)}
+              onIssueBook={(book) => setIssueBook(book)}
+              monthlyLimitReached={monthlyLimitReached}
+            />
+
             {/* Colorful Next-Month Upcoming Books Preview Strip */}
             <section className="liquid-glass relative overflow-hidden rounded-3xl p-5 sm:p-6">
               <div
@@ -799,31 +834,60 @@ function FolioLibraryApp() {
             </section>
 
             {/* Liquid Filter Toolbar */}
-            <section className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-2 flex-wrap">
-                {['All', ...BOOK_CATEGORIES].map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`liquid-option px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer ${
-                      selectedCategory === cat ? 'liquid-option-active' : ''
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
+            <section
+              ref={catalogSectionRef}
+              className="scroll-mt-24 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {['All', ...BOOK_CATEGORIES].map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => {
+                        setSelectedWingId(null);
+                        setSelectedCategory(cat);
+                      }}
+                      className={`liquid-option px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer ${
+                        !activeWing && selectedCategory === cat ? 'liquid-option-active' : ''
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setAvailableOnly((prev) => !prev)}
+                  className={`liquid-option px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer ${
+                    availableOnly ? 'liquid-option-emerald' : ''
+                  }`}
+                >
+                  {availableOnly ? 'Showing Available Only' : 'Available Only'}
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setAvailableOnly((prev) => !prev)}
-                className={`liquid-option px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 cursor-pointer ${
-                  availableOnly ? 'liquid-option-emerald' : ''
-                }`}
-              >
-                {availableOnly ? 'Showing Available Only' : 'Available Only'}
-              </button>
+              {activeWing && (
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-2xl liquid-glass text-xs">
+                  <p className="text-stone-700 dark:text-slate-200">
+                    Filtered by wing:{' '}
+                    <strong className="font-semibold text-indigo-700 dark:text-sky-300">
+                      {activeWing.name}
+                    </strong>{' '}
+                    <span className="text-stone-500 dark:text-slate-400">
+                      · {activeWing.categories.join(', ')} ({filteredBooks.length} matching)
+                    </span>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedWingId(null)}
+                    className="liquid-option px-3 py-1 text-xs font-semibold rounded-lg cursor-pointer"
+                  >
+                    Show All Wings
+                  </button>
+                </div>
+              )}
             </section>
 
             {/* Librarian prompt to add newly available starter books */}
@@ -896,6 +960,7 @@ function FolioLibraryApp() {
                   onClick={() => {
                     setSearchQuery('');
                     setSelectedCategory('All');
+                    setSelectedWingId(null);
                     setAvailableOnly(false);
                   }}
                   className="px-4 py-2 text-xs font-medium rounded-lg border border-stone-300 dark:border-slate-700 text-stone-800 dark:text-stone-100 hover:bg-stone-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
